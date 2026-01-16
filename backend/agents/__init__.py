@@ -8,6 +8,12 @@ def __getattr__(name):
     elif name == "GUIAgent":
         from .gui_agent import GUIAgent
         return GUIAgent
+    elif name == "EnhancedVoiceAgent":
+        from .voice_agent_v2 import EnhancedVoiceAgent
+        return EnhancedVoiceAgent
+    elif name == "DynamicGUIAgent":
+        from .dynamic_gui_agent import DynamicGUIAgent
+        return DynamicGUIAgent
     elif name == "get_stock_tools":
         from .tools import get_stock_tools
         return get_stock_tools
@@ -19,4 +25,12 @@ def __getattr__(name):
         return execute_stock_tool
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
-__all__ = ["VoiceAgent", "GUIAgent", "get_stock_tools", "get_gui_tools", "execute_stock_tool"]
+__all__ = [
+    "VoiceAgent",
+    "GUIAgent",
+    "EnhancedVoiceAgent",
+    "DynamicGUIAgent",
+    "get_stock_tools",
+    "get_gui_tools",
+    "execute_stock_tool",
+]

@@ -4,6 +4,7 @@ import { DataPacket_Kind } from 'livekit-client'
 import { LogOut, Mic, MicOff, Users } from 'lucide-react'
 import { SessionInfo, GUIState, GUIUpdateMessage } from '../types'
 import { DynamicGUI } from './DynamicGUI'
+import { DynamicRenderer, DynamicUISpec } from './DynamicRenderer'
 import { VoiceVisualizer } from './VoiceVisualizer'
 
 interface AwareRoomProps {
@@ -17,10 +18,17 @@ const initialGUIState: GUIState = {
   theme: 'dark',
 }
 
+// Message types from the backend
+interface DynamicUIMessage {
+  type: 'dynamic_ui'
+  spec: DynamicUISpec
+}
+
 export function AwareRoom({ session, onDisconnect }: AwareRoomProps) {
   const room = useRoomContext()
   const participants = useParticipants()
   const [guiState, setGuiState] = useState<GUIState>(initialGUIState)
+  const [dynamicUI, setDynamicUI] = useState<DynamicUISpec | null>(null)
   const [isMuted, setIsMuted] = useState(false)
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false)
 
@@ -31,10 +39,16 @@ export function AwareRoom({ session, onDisconnect }: AwareRoomProps) {
     if (dataMessage) {
       try {
         const decoded = new TextDecoder().decode(dataMessage.payload)
-        const message = JSON.parse(decoded) as GUIUpdateMessage
+        const message = JSON.parse(decoded)
 
-        if (message.type === 'gui_update' && message.state) {
-          setGuiState(message.state)
+        // Handle dynamic UI from the LLM-powered GUI agent
+        if (message.type === 'dynamic_ui' && message.spec) {
+          console.log('Received dynamic UI:', message.spec)
+          setDynamicUI(message.spec)
+        }
+        // Handle legacy static GUI updates
+        else if (message.type === 'gui_update' && message.state) {
+          setGuiState(message.state as GUIState)
         }
       } catch (error) {
         console.error('Failed to parse GUI update:', error)
@@ -83,6 +97,21 @@ export function AwareRoom({ session, onDisconnect }: AwareRoomProps) {
       type: 'user_input',
       input_id: inputId,
       value,
+    })
+
+    await room.localParticipant.publishData(
+      new TextEncoder().encode(message),
+      { reliable: true }
+    )
+  }, [room])
+
+  // Handle dynamic UI actions (e.g., button clicks, card moves in games)
+  const handleDynamicAction = useCallback(async (action: string, data?: any) => {
+    console.log('Dynamic UI action:', action, data)
+    const message = JSON.stringify({
+      type: 'ui_action',
+      action,
+      data,
     })
 
     await room.localParticipant.publishData(
@@ -154,9 +183,9 @@ export function AwareRoom({ session, onDisconnect }: AwareRoomProps) {
             <h3 className="text-sm font-medium text-slate-400 mb-3">Try saying:</h3>
             <div className="space-y-2">
               {[
+                "Let's play solitaire",
+                "Show me a calculator",
                 "Analyze IBM stock trends",
-                "Compare AAPL and GOOGL",
-                "Show me the market news",
               ].map((suggestion, i) => (
                 <div
                   key={i}
@@ -171,10 +200,17 @@ export function AwareRoom({ session, onDisconnect }: AwareRoomProps) {
 
         {/* Dynamic GUI area */}
         <div className="flex-1 p-6 overflow-auto">
-          <DynamicGUI
-            state={guiState}
-            onUserInput={sendUserInput}
-          />
+          {dynamicUI ? (
+            <DynamicRenderer
+              spec={dynamicUI}
+              onAction={handleDynamicAction}
+            />
+          ) : (
+            <DynamicGUI
+              state={guiState}
+              onUserInput={sendUserInput}
+            />
+          )}
         </div>
       </main>
     </div>

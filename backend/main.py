@@ -20,6 +20,7 @@ from config import get_config
 from services.memory import MemoryService, UserTaskMemory
 from services.room_manager import RoomManager
 from agents.voice_agent import VoiceAgent
+from agents.voice_agent_v2 import EnhancedVoiceAgent
 from agents.gui_agent import GUIAgent
 
 # Load environment variables
@@ -65,6 +66,15 @@ async def entrypoint(ctx: JobContext):
     memory_ctx = UserTaskMemory(user_id=user_id, task_id=task_id)
 
     # Initialize agents
+    # Use enhanced voice agent with dynamic GUI capabilities
+    enhanced_agent = EnhancedVoiceAgent(
+        memory_service=memory_service,
+        memory_ctx=memory_ctx,
+        room=ctx.room,
+        openai_api_key=os.getenv("OPENAI_API_KEY"),
+    )
+
+    # Legacy agents for backward compatibility
     voice_agent = VoiceAgent(
         memory_service=memory_service,
         memory_ctx=memory_ctx,
@@ -80,7 +90,12 @@ async def entrypoint(ctx: JobContext):
             logger.debug(f"Data received: {message.get('type', 'unknown')}")
 
             # Route messages to appropriate agent
-            if message.get("target") == "gui_agent":
+            if message.get("type") == "ui_action":
+                # Handle UI actions from dynamic GUI (e.g., card clicks in solitaire)
+                asyncio.create_task(
+                    handle_ui_action(message, enhanced_agent)
+                )
+            elif message.get("target") == "gui_agent":
                 asyncio.create_task(gui_agent.on_data_received(message))
             elif message.get("type") == "user_input":
                 # Handle user input from GUI
@@ -164,6 +179,19 @@ async def handle_user_input(message: dict, voice_agent: VoiceAgent):
         logger.info(f"Received user input: {input_value}")
         # Process the input through the voice agent
         # This would be integrated into the conversation flow
+
+
+async def handle_ui_action(message: dict, enhanced_agent: EnhancedVoiceAgent):
+    """Handle UI action from dynamic GUI (e.g., card clicks in solitaire)."""
+    action = message.get("action")
+    data = message.get("data")
+
+    if action:
+        logger.info(f"Handling UI action: {action}")
+        try:
+            await enhanced_agent.handle_ui_action(action, data)
+        except Exception as e:
+            logger.error(f"Failed to handle UI action: {e}")
 
 
 def main():
