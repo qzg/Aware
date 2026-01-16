@@ -1,7 +1,22 @@
 """Agent implementations for Aware."""
 
-from .voice_agent import VoiceAgent
-from .gui_agent import GUIAgent
-from .tools import get_stock_tools, get_gui_tools
+# Lazy imports to avoid dependency issues during testing
+def __getattr__(name):
+    if name == "VoiceAgent":
+        from .voice_agent import VoiceAgent
+        return VoiceAgent
+    elif name == "GUIAgent":
+        from .gui_agent import GUIAgent
+        return GUIAgent
+    elif name == "get_stock_tools":
+        from .tools import get_stock_tools
+        return get_stock_tools
+    elif name == "get_gui_tools":
+        from .tools import get_gui_tools
+        return get_gui_tools
+    elif name == "execute_stock_tool":
+        from .tools import execute_stock_tool
+        return execute_stock_tool
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
-__all__ = ["VoiceAgent", "GUIAgent", "get_stock_tools", "get_gui_tools"]
+__all__ = ["VoiceAgent", "GUIAgent", "get_stock_tools", "get_gui_tools", "execute_stock_tool"]
