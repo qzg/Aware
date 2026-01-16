@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  # LiveKit Server
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --dev
+    ports:
+      - "7880:7880"   # WebSocket
+      - "7881:7881"   # RTC UDP
+      - "7882:7882"   # RTC TCP
+    environment:
+      - LIVEKIT_KEYS=devkey:secret
+    networks:
+      - aware-network
+
+  # Hindsight Memory Service
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:latest
+    ports:
+      - "8888:8888"   # API
+      - "9999:9999"   # UI
+    environment:
+      - HINDSIGHT_API_LLM_API_KEY=${OPENAI_API_KEY}
+      - HINDSIGHT_API_LLM_MODEL=gpt-4o-mini
+    volumes:
+      - hindsight-data:/home/hindsight/.pg0
+    networks:
+      - aware-network
+
+  # Backend API Server
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - LIVEKIT_URL=ws://livekit:7880
+      - LIVEKIT_API_KEY=devkey
+      - LIVEKIT_API_SECRET=secret
+      - HINDSIGHT_URL=http://hindsight:8888
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    depends_on:
+      - livekit
+      - hindsight
+    networks:
+      - aware-network
+
+  # Agent Server
+  agents:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: python main.py dev
+    environment:
+      - LIVEKIT_URL=ws://livekit:7880
+      - LIVEKIT_API_KEY=devkey
+      - LIVEKIT_API_SECRET=secret
+      - HINDSIGHT_URL=http://hindsight:8888
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    depends_on:
+      - livekit
+      - hindsight
+    networks:
+      - aware-network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8080
+      - VITE_LIVEKIT_URL=ws://localhost:7880
+    depends_on:
+      - api
+    networks:
+      - aware-network
+
+networks:
+  aware-network:
+    driver: bridge
+
+volumes:
+  hindsight-data:

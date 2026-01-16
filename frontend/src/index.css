@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --aware-primary: #0ea5e9;
+  --aware-secondary: #6366f1;
+  --aware-background: #0f172a;
+  --aware-surface: #1e293b;
+  --aware-text: #f8fafc;
+  --aware-text-muted: #94a3b8;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--aware-background);
+  color: var(--aware-text);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--aware-surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--aware-primary);
+  border-radius: 4px;
+}
+
+/* Voice visualization pulse */
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+}
+
+.voice-active {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* Card hover effect */
+.gui-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gui-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
