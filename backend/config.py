@@ -26,7 +26,10 @@ class LLMConfig:
     """LLM provider configuration."""
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
-    default_model: str = os.getenv("DEFAULT_LLM_MODEL", "gpt-4o-mini")
+    openrouter_api_key: str = os.getenv("OPENROUTER_API_KEY", "")
+    default_model: str = os.getenv("DEFAULT_LLM_MODEL", "openai/gpt-oss-120b")
+    # GUI generation uses gpt-oss-120b via Cerebras through OpenRouter for fast inference
+    gui_model: str = os.getenv("GUI_LLM_MODEL", "openai/gpt-oss-120b")
 
 
 @dataclass

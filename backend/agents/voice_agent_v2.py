@@ -56,7 +56,10 @@ Be conversational, helpful, and proactive about creating useful interfaces.
 
 
 class EnhancedVoiceAgent:
-    """Voice agent with dynamic GUI generation capabilities."""
+    """Voice agent with dynamic GUI generation capabilities.
+
+    Uses gpt-oss-120b via Cerebras through OpenRouter for fast UI generation.
+    """
 
     def __init__(
         self,
@@ -69,11 +72,15 @@ class EnhancedVoiceAgent:
         self.memory_ctx = memory_ctx
         self.room = room
 
-        api_key = openai_api_key or os.getenv("OPENAI_API_KEY", "")
+        # Use OpenRouter API key if available, fall back to OpenAI key
+        api_key = os.getenv("OPENROUTER_API_KEY") or openai_api_key or os.getenv("OPENAI_API_KEY", "")
+
+        # Initialize GUI agent with OpenRouter + Cerebras for fast inference
         self.gui_agent = DynamicGUIAgent(
-            openai_api_key=api_key,
-            model="gpt-4o-mini",
+            api_key=api_key,
+            model="openai/gpt-oss-120b",  # Uses Cerebras via OpenRouter
             room=room,
+            use_openrouter=True,
         )
 
         self.conversation_history: list[dict] = []

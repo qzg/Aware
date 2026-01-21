@@ -2,6 +2,8 @@
 
 This agent can create any UI on-the-fly based on conversation context,
 from data visualizations to interactive games.
+
+Uses gpt-oss-120b via Cerebras through OpenRouter for fast inference.
 """
 
 import asyncio
@@ -12,6 +14,16 @@ from typing import Any, Optional
 from openai import AsyncOpenAI
 
 logger = logging.getLogger(__name__)
+
+# OpenRouter configuration
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
+
+# Provider preferences to route to Cerebras
+CEREBRAS_PROVIDER = {
+    "order": ["cerebras"],
+    "allow_fallbacks": False,
+}
 
 SYSTEM_PROMPT = """You are a GUI generation agent for a voice-first AI interface.
 Your job is to create dynamic, interactive user interfaces based on conversation context.
@@ -139,15 +151,37 @@ When generating UI:
 
 
 class DynamicGUIAgent:
-    """Agent that dynamically generates UI using LLM."""
+    """Agent that dynamically generates UI using LLM.
+
+    Uses gpt-oss-120b via Cerebras through OpenRouter for extremely fast
+    inference (3000+ tokens/sec), enabling real-time UI generation.
+    """
 
     def __init__(
         self,
-        openai_api_key: str,
-        model: str = "gpt-4o-mini",
+        api_key: str,
+        model: str = DEFAULT_MODEL,
         room=None,
+        use_openrouter: bool = True,
     ):
-        self.client = AsyncOpenAI(api_key=openai_api_key)
+        """Initialize the dynamic GUI agent.
+
+        Args:
+            api_key: API key (OpenRouter key if use_openrouter=True, else OpenAI key)
+            model: Model to use (default: openai/gpt-oss-120b via OpenRouter)
+            room: LiveKit room for sending UI updates
+            use_openrouter: If True, use OpenRouter with Cerebras provider
+        """
+        self.use_openrouter = use_openrouter
+
+        if use_openrouter:
+            self.client = AsyncOpenAI(
+                api_key=api_key,
+                base_url=OPENROUTER_BASE_URL,
+            )
+        else:
+            self.client = AsyncOpenAI(api_key=api_key)
+
         self.model = model
         self.room = room
         self.current_state: dict[str, Any] = {}
@@ -191,12 +225,19 @@ class DynamicGUIAgent:
         messages.append({"role": "user", "content": user_message})
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                response_format={"type": "json_object"},
-                temperature=0.7,
-            )
+            # Build request kwargs
+            request_kwargs = {
+                "model": self.model,
+                "messages": messages,
+                "response_format": {"type": "json_object"},
+                "temperature": 0.7,
+            }
+
+            # Add Cerebras provider preference for OpenRouter
+            if self.use_openrouter:
+                request_kwargs["extra_body"] = {"provider": CEREBRAS_PROVIDER}
+
+            response = await self.client.chat.completions.create(**request_kwargs)
 
             spec_text = response.choices[0].message.content
             spec = json.loads(spec_text)
@@ -256,12 +297,19 @@ Return the complete updated UI specification."""
         ]
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                response_format={"type": "json_object"},
-                temperature=0.3,  # Lower temp for more consistent game logic
-            )
+            # Build request kwargs
+            request_kwargs = {
+                "model": self.model,
+                "messages": messages,
+                "response_format": {"type": "json_object"},
+                "temperature": 0.3,  # Lower temp for more consistent game logic
+            }
+
+            # Add Cerebras provider preference for OpenRouter
+            if self.use_openrouter:
+                request_kwargs["extra_body"] = {"provider": CEREBRAS_PROVIDER}
+
+            response = await self.client.chat.completions.create(**request_kwargs)
 
             spec = json.loads(response.choices[0].message.content)
             self.current_spec = spec
@@ -300,12 +348,19 @@ Update the UI based on this feedback. Return the complete updated specification.
         ]
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                response_format={"type": "json_object"},
-                temperature=0.7,
-            )
+            # Build request kwargs
+            request_kwargs = {
+                "model": self.model,
+                "messages": messages,
+                "response_format": {"type": "json_object"},
+                "temperature": 0.7,
+            }
+
+            # Add Cerebras provider preference for OpenRouter
+            if self.use_openrouter:
+                request_kwargs["extra_body"] = {"provider": CEREBRAS_PROVIDER}
+
+            response = await self.client.chat.completions.create(**request_kwargs)
 
             spec = json.loads(response.choices[0].message.content)
             self.current_spec = spec
